@@ -9,6 +9,7 @@ export const scriptSchema = z.object({
   duration: z.string(),
   tone: z.string(),
   voice: z.string(),
+  brainDump: z.string().optional(),
   hook: z.string().optional(),
   coreContent: z.string().optional(),
   climax: z.string().optional(),

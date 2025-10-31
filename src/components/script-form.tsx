@@ -25,17 +25,13 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { addScript, updateScript } from '@/lib/actions';
-import {
-  SCRIPT_TYPES,
-  DURATIONS,
-  TONES,
-  VOICES,
-} from '@/lib/constants';
+import { SCRIPT_TYPES, DURATIONS, TONES, VOICES } from '@/lib/constants';
 import type { Script } from '@/lib/types';
 import { scriptSchema } from '@/lib/types';
-import { Loader2, WandSparkles, Mic } from 'lucide-react';
+import { Loader2, WandSparkles, Mic, Bot } from 'lucide-react';
 import { generateSsml } from '@/ai/flows/ssml-generation';
 import { generateSpeech } from '@/ai/flows/tts-generation';
+import { generateScriptSections } from '@/ai/flows/script-generation';
 import SsmlDialog from './ssml-dialog';
 
 type ScriptFormProps = {
@@ -51,8 +47,9 @@ type SectionField = (typeof sectionFields)[number];
 export default function ScriptForm({ onClose, existingScript }: ScriptFormProps) {
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isGeneratingSections, setIsGeneratingSections] = useState(false);
   const [ssmlLoading, setSsmlLoading] = useState<SectionField | null>(null);
-  const [ssmlResult, setSsmlResult] = useState<{title: string, content: string} | null>(null);
+  const [ssmlResult, setSsmlResult] = useState<{ title: string; content: string } | null>(null);
   const [audioLoading, setAudioLoading] = useState<SectionField | null>(null);
   const [audioSrcs, setAudioSrcs] = useState<Record<SectionField, string | null>>({
     hook: null,
@@ -78,6 +75,7 @@ export default function ScriptForm({ onClose, existingScript }: ScriptFormProps)
           duration: DURATIONS[0],
           tone: TONES[0],
           voice: VOICES[0],
+          brainDump: '',
           hook: '',
           coreContent: '',
           climax: '',
@@ -115,11 +113,40 @@ export default function ScriptForm({ onClose, existingScript }: ScriptFormProps)
     }
   };
 
+  const handleGenerateSections = async () => {
+    const brainDump = form.getValues('brainDump');
+    const topic = form.getValues('topic');
+    if (!brainDump) {
+      toast({ title: 'Brain Dump is empty', description: 'Please write your ideas before generating sections.', variant: 'destructive' });
+      return;
+    }
+    setIsGeneratingSections(true);
+    try {
+      const result = await generateScriptSections({ scriptIdea: brainDump, topic });
+      form.setValue('hook', result.hook);
+      form.setValue('coreContent', result.coreContent);
+      form.setValue('climax', result.climax);
+      form.setValue('cta', result.cta);
+      form.setValue('wrapUp', result.wrapUp);
+      toast({ title: 'Script Sections Generated', description: 'The script sections have been populated from your brain dump.' });
+    } catch (error) {
+      console.error("Script Section Generation failed:", error);
+      toast({ title: 'Generation Failed', description: 'Could not generate script sections. Please try again.', variant: 'destructive' });
+    } finally {
+      setIsGeneratingSections(false);
+    }
+  };
+
+
   const handleGenerateSsml = async (section: SectionField, title: string) => {
     const content = form.getValues(section);
     const voice = form.getValues('voice');
     if (!content) {
-      toast({ title: 'Section is empty', description: 'Please write some content before generating SSML.', variant: 'destructive' });
+      toast({
+        title: 'Section is empty',
+        description: 'Please write some content before generating SSML.',
+        variant: 'destructive',
+      });
       return;
     }
     setSsmlLoading(section);
@@ -127,8 +154,12 @@ export default function ScriptForm({ onClose, existingScript }: ScriptFormProps)
       const result = await generateSsml({ scriptSection: content, voice });
       setSsmlResult({ title, content: result.ssmlText });
     } catch (error) {
-      console.error("SSML Generation failed:", error);
-      toast({ title: 'SSML Generation Failed', description: 'Could not generate SSML. Please try again.', variant: 'destructive' });
+      console.error('SSML Generation failed:', error);
+      toast({
+        title: 'SSML Generation Failed',
+        description: 'Could not generate SSML. Please try again.',
+        variant: 'destructive',
+      });
     } finally {
       setSsmlLoading(null);
     }
@@ -138,26 +169,34 @@ export default function ScriptForm({ onClose, existingScript }: ScriptFormProps)
     const content = form.getValues(section);
     const voice = form.getValues('voice');
     if (!content) {
-      toast({ title: 'Section is empty', description: 'Please write some content before generating audio.', variant: 'destructive' });
+      toast({
+        title: 'Section is empty',
+        description: 'Please write some content before generating audio.',
+        variant: 'destructive',
+      });
       return;
     }
     setAudioLoading(section);
     try {
       // 1. Generate SSML
       const ssmlResult = await generateSsml({ scriptSection: content, voice });
-      
+
       // 2. Generate Speech from SSML
       const speechResult = await generateSpeech({ ssml: ssmlResult.ssmlText, voice });
 
-      setAudioSrcs(prev => ({ ...prev, [section]: speechResult.audio }));
+      setAudioSrcs((prev) => ({ ...prev, [section]: speechResult.audio }));
     } catch (error) {
-      console.error("Audio Generation failed:", error);
-      toast({ title: 'Audio Generation Failed', description: 'Could not generate audio. Please try again.', variant: 'destructive' });
+      console.error('Audio Generation failed:', error);
+      toast({
+        title: 'Audio Generation Failed',
+        description: 'Could not generate audio. Please try again.',
+        variant: 'destructive',
+      });
     } finally {
       setAudioLoading(null);
     }
   };
-  
+
   const renderSection = (name: SectionField, label: string, description: string) => (
     <FormField
       control={form.control}
@@ -167,12 +206,34 @@ export default function ScriptForm({ onClose, existingScript }: ScriptFormProps)
           <div className="flex justify-between items-center">
             <FormLabel className="uppercase font-bold text-lg">{label}</FormLabel>
             <div className="flex gap-2">
-              <Button type="button" size="sm" variant="outline" className="border-2 border-black" onClick={() => handleGenerateAudio(name)} disabled={!!audioLoading || !!ssmlLoading}>
-                {audioLoading === name ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Mic className="mr-2 h-4 w-4" />}
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="border-2 border-black"
+                onClick={() => handleGenerateAudio(name)}
+                disabled={!!audioLoading || !!ssmlLoading || isGeneratingSections}
+              >
+                {audioLoading === name ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <Mic className="mr-2 h-4 w-4" />
+                )}
                 Generate Audio
               </Button>
-              <Button type="button" size="sm" variant="outline" className="border-2 border-black" onClick={() => handleGenerateSsml(name, label)} disabled={!!ssmlLoading || !!audioLoading}>
-                {ssmlLoading === name ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <WandSparkles className="mr-2 h-4 w-4" />}
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="border-2 border-black"
+                onClick={() => handleGenerateSsml(name, label)}
+                disabled={!!ssmlLoading || !!audioLoading || isGeneratingSections}
+              >
+                {ssmlLoading === name ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <WandSparkles className="mr-2 h-4 w-4" />
+                )}
                 View SSML
               </Button>
             </div>
@@ -187,189 +248,280 @@ export default function ScriptForm({ onClose, existingScript }: ScriptFormProps)
                 field.onChange(e);
                 // Clear audio if content changes
                 if (audioSrcs[name]) {
-                  setAudioSrcs(prev => ({...prev, [name]: null}));
+                  setAudioSrcs((prev) => ({ ...prev, [name]: null }));
                 }
               }}
             />
           </FormControl>
           <FormMessage />
-           {audioSrcs[name] && (
+          {audioSrcs[name] && (
             <div className="pt-2">
-                <audio controls src={audioSrcs[name]} className="w-full" />
+              <audio controls src={audioSrcs[name]} className="w-full" />
             </div>
-           )}
+          )}
         </FormItem>
       )}
     />
   );
 
-
   return (
     <>
-    <Form {...form}>
-      <form
-        onSubmit={form.handleSubmit(onSubmit)}
-        className="space-y-8 border-4 border-black p-6 md:p-10 bg-card"
-      >
-        <h2 className="text-3xl font-bold font-headline uppercase border-b-4 border-black pb-4">
-          {existingScript ? 'Edit Script' : 'New Script'}
-        </h2>
+      <Form {...form}>
+        <form
+          onSubmit={form.handleSubmit(onSubmit)}
+          className="space-y-8 border-4 border-black p-6 md:p-10 bg-card"
+        >
+          <h2 className="text-3xl font-bold font-headline uppercase border-b-4 border-black pb-4">
+            {existingScript ? 'Edit Script' : 'New Script'}
+          </h2>
 
-        {/* --- Metadata --- */}
-        <div className="space-y-4">
-          <FormField
-            control={form.control}
-            name="title"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel className="uppercase font-bold">Title*</FormLabel>
-                <FormControl>
-                  <Input placeholder="e.g., The Weirdest Animal You've Never Heard Of" className="border-2 border-black" {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="topic"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel className="uppercase font-bold">Topic*</FormLabel>
-                <FormControl>
-                  <Input placeholder="e.g., Fun Facts, Science, History" className="border-2 border-black" {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+          {/* --- Metadata --- */}
+          <div className="space-y-4">
+            <FormField
+              control={form.control}
+              name="title"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="uppercase font-bold">Title*</FormLabel>
+                  <FormControl>
+                    <Input
+                      placeholder="e.g., The Weirdest Animal You've Never Heard Of"
+                      className="border-2 border-black"
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="topic"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="uppercase font-bold">Topic*</FormLabel>
+                  <FormControl>
+                    <Input
+                      placeholder="e.g., Fun Facts, Science, History"
+                      className="border-2 border-black"
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+              <FormField
+                control={form.control}
+                name="contentType"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="uppercase font-bold">Type</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <FormControl>
+                        <SelectTrigger className="border-2 border-black">
+                          <SelectValue placeholder="Select a type" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent className="border-2 border-black">
+                        {SCRIPT_TYPES.map((type) => (
+                          <SelectItem key={type} value={type}>
+                            {type}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="duration"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="uppercase font-bold">Duration</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <FormControl>
+                        <SelectTrigger className="border-2 border-black">
+                          <SelectValue placeholder="Select a duration" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent className="border-2 border-black">
+                        {DURATIONS.map((d) => (
+                          <SelectItem key={d} value={d}>
+                            {d}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="tone"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="uppercase font-bold">Tone</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <FormControl>
+                        <SelectTrigger className="border-2 border-black">
+                          <SelectValue placeholder="Select a tone" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent className="border-2 border-black">
+                        {TONES.map((t) => (
+                          <SelectItem key={t} value={t}>
+                            {t}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="voice"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="uppercase font-bold">Voice</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <FormControl>
+                        <SelectTrigger className="border-2 border-black">
+                          <SelectValue placeholder="Select a voice" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent className="border-2 border-black">
+                        {VOICES.map((v) => (
+                          <SelectItem key={v} value={v}>
+                            {v}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
             <FormField
               control={form.control}
-              name="contentType"
+              name="source"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel className="uppercase font-bold">Type</FormLabel>
-                  <Select onValueChange={field.onChange} defaultValue={field.value}>
-                    <FormControl>
-                      <SelectTrigger className="border-2 border-black"><SelectValue placeholder="Select a type" /></SelectTrigger>
-                    </FormControl>
-                    <SelectContent className="border-2 border-black">
-                      {SCRIPT_TYPES.map(type => <SelectItem key={type} value={type}>{type}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
+                  <FormLabel className="uppercase font-bold">Source URL</FormLabel>
+                  <FormControl>
+                    <Input
+                      placeholder="https://example.com/source-article"
+                      className="border-2 border-black"
+                      {...field}
+                    />
+                  </FormControl>
                 </FormItem>
               )}
             />
+
             <FormField
               control={form.control}
-              name="duration"
+              name="keyFacts"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel className="uppercase font-bold">Duration</FormLabel>                  <Select onValueChange={field.onChange} defaultValue={field.value}>
-                    <FormControl>
-                      <SelectTrigger className="border-2 border-black"><SelectValue placeholder="Select a duration" /></SelectTrigger>
-                    </FormControl>
-                    <SelectContent className="border-2 border-black">
-                      {DURATIONS.map(d => <SelectItem key={d} value={d}>{d}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="tone"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="uppercase font-bold">Tone</FormLabel>
-                  <Select onValueChange={field.onChange} defaultValue={field.value}>
-                    <FormControl>
-                      <SelectTrigger className="border-2 border-black"><SelectValue placeholder="Select a tone" /></SelectTrigger>
-                    </FormControl>
-                    <SelectContent className="border-2 border-black">
-                      {TONES.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="voice"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="uppercase font-bold">Voice</FormLabel>
-                  <Select onValueChange={field.onChange} defaultValue={field.value}>
-                    <FormControl>
-                      <SelectTrigger className="border-2 border-black"><SelectValue placeholder="Select a voice" /></SelectTrigger>
-                    </FormControl>
-                    <SelectContent className="border-2 border-black">
-                      {VOICES.map(v => <SelectItem key={v} value={v}>{v}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
+                  <FormLabel className="uppercase font-bold">Key Facts</FormLabel>
+                  <FormDescription>One key fact per line.</FormDescription>
+                  <FormControl>
+                    <Textarea
+                      placeholder="The animal is called a Pink Fairy Armadillo.&#10;It's the smallest species of armadillo."
+                      className="border-2 border-black"
+                      {...field}
+                    />
+                  </FormControl>
                 </FormItem>
               )}
             />
           </div>
 
-          <FormField
-            control={form.control}
-            name="source"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel className="uppercase font-bold">Source URL</FormLabel>
-                <FormControl>
-                  <Input placeholder="https://example.com/source-article" className="border-2 border-black" {...field} />
-                </FormControl>
-              </FormItem>
+          {/* --- Brain Dump --- */}
+          <div className="space-y-2 border-t-4 border-b-4 border-black border-dashed py-8">
+             <FormField
+                control={form.control}
+                name="brainDump"
+                render={({ field }) => (
+                  <FormItem>
+                    <div className="flex justify-between items-center">
+                        <FormLabel className="uppercase font-bold text-lg">Brain Dump</FormLabel>
+                        <Button type="button" size="sm" className="border-2 border-black" onClick={handleGenerateSections} disabled={isGeneratingSections}>
+                            {isGeneratingSections ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Bot className="mr-2 h-4 w-4" />}
+                            Generate Sections
+                        </Button>
+                    </div>
+                    <FormDescription>
+                      Drop all your unstructured thoughts, ideas, or raw content here. The AI will analyze it and structure it into the sections below.
+                    </FormDescription>
+                    <FormControl>
+                      <Textarea
+                        placeholder="Start typing your script ideas here..."
+                        className="border-2 border-black min-h-[150px] bg-muted/20"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+          </div>
+
+          {/* --- Script Sections --- */}
+          <div className="space-y-8">
+            {renderSection('hook', 'Hook', "The first 3 seconds. Grab the viewer's attention.")}
+            {renderSection(
+              'coreContent',
+              'Core Content',
+              'The main body of the video. Deliver the value.'
             )}
-          />
-
-          <FormField
-            control={form.control}
-            name="keyFacts"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel className="uppercase font-bold">Key Facts</FormLabel>
-                <FormDescription>One key fact per line.</FormDescription>
-                <FormControl>
-                  <Textarea placeholder="The animal is called a Pink Fairy Armadillo.&#10;It's the smallest species of armadillo." className="border-2 border-black" {...field} />
-                </FormControl>
-              </FormItem>
+            {renderSection(
+              'climax',
+              'Climax',
+              'The peak of the story or the most impactful moment.'
             )}
-          />
-        </div>
+            {renderSection(
+              'cta',
+              'Call to Action',
+              'What you want the viewer to do next (e.g., subscribe, comment).'
+            )}
+            {renderSection('wrapUp', 'Wrap-up', 'A quick concluding sentence or two.')}
+          </div>
 
-        {/* --- Script Sections --- */}
-        <div className="space-y-8">
-          {renderSection('hook', 'Hook', "The first 3 seconds. Grab the viewer's attention.")}
-          {renderSection('coreContent', 'Core Content', "The main body of the video. Deliver the value.")}
-          {renderSection('climax', 'Climax', "The peak of the story or the most impactful moment.")}
-          {renderSection('cta', 'Call to Action', "What you want the viewer to do next (e.g., subscribe, comment).")}
-          {renderSection('wrapUp', 'Wrap-up', "A quick concluding sentence or two.")}
-        </div>
+          {/* --- Production Notes --- */}
+          {renderSection(
+            'notes',
+            'Production Notes',
+            'Ideas for visuals, B-roll, on-screen text, music, etc.'
+          )}
 
-        {/* --- Production Notes --- */}
-        {renderSection('notes', 'Production Notes', "Ideas for visuals, B-roll, on-screen text, music, etc.")}
-
-        <div className="flex justify-end gap-4 pt-8">
-          <Button type="button" variant="outline" className="font-bold uppercase border-2 border-black" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={isSubmitting} className="font-bold uppercase border-2 border-black">
-            {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {existingScript ? 'Save Changes' : 'Create Script'}
-          </Button>
-        </div>
-      </form>
-    </Form>
-    <SsmlDialog result={ssmlResult} onOpenChange={() => setSsmlResult(null)} />
+          <div className="flex justify-end gap-4 pt-8">
+            <Button
+              type="button"
+              variant="outline"
+              className="font-bold uppercase border-2 border-black"
+              onClick={onClose}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={isSubmitting || isGeneratingSections} className="font-bold uppercase border-2 border-black">
+              {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {existingScript ? 'Save Changes' : 'Create Script'}
+            </Button>
+          </div>
+        </form>
+      </Form>
+      <SsmlDialog result={ssmlResult} onOpenChange={() => setSsmlResult(null)} />
     </>
   );
 }
