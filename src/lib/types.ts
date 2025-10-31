@@ -1,0 +1,24 @@
+import { z } from 'zod';
+
+export const scriptSchema = z.object({
+  title: z.string().min(1, 'Title is required.'),
+  topic: z.string().min(1, 'Topic is required.'),
+  contentType: z.string(),
+  source: z.string().url().or(z.literal('')),
+  keyFacts: z.string().optional(),
+  duration: z.string(),
+  tone: z.string(),
+  voice: z.string(),
+  hook: z.string().optional(),
+  coreContent: z.string().optional(),
+  climax: z.string().optional(),
+  cta: z.string().optional(),
+  wrapUp: z.string().optional(),
+  notes: z.string().optional(),
+});
+
+export type Script = z.infer<typeof scriptSchema> & {
+  id: string;
+  createdAt: Date;
+  updatedAt: Date;
+};
