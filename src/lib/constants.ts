@@ -6,6 +6,7 @@ export const SCRIPT_TYPES = [
   'Review',
   'DIY/How-to',
   'Listicle',
+  'Discussion',
 ];
 
 export const DURATIONS = [
