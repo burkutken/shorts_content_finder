@@ -43,6 +43,14 @@ type FormData = z.infer<typeof scriptSchema>;
 
 const sectionFields = ['hook', 'coreContent', 'climax', 'cta', 'wrapUp', 'notes'] as const;
 type SectionField = (typeof sectionFields)[number];
+const audioFields: Record<SectionField, keyof FormData> = {
+  hook: 'hookAudio',
+  coreContent: 'coreContentAudio',
+  climax: 'climaxAudio',
+  cta: 'ctaAudio',
+  wrapUp: 'wrapUpAudio',
+  notes: 'notesAudio',
+};
 
 export default function ScriptForm({ onClose, existingScript }: ScriptFormProps) {
   const { toast } = useToast();
@@ -51,14 +59,6 @@ export default function ScriptForm({ onClose, existingScript }: ScriptFormProps)
   const [ssmlLoading, setSsmlLoading] = useState<SectionField | null>(null);
   const [ssmlResult, setSsmlResult] = useState<{ title: string; content: string } | null>(null);
   const [audioLoading, setAudioLoading] = useState<SectionField | null>(null);
-  const [audioSrcs, setAudioSrcs] = useState<Record<SectionField, string | null>>({
-    hook: null,
-    coreContent: null,
-    climax: null,
-    cta: null,
-    wrapUp: null,
-    notes: null,
-  });
 
   const form = useForm<FormData>({
     resolver: zodResolver(scriptSchema),
@@ -84,6 +84,15 @@ export default function ScriptForm({ onClose, existingScript }: ScriptFormProps)
           notes: '',
         },
   });
+
+  const audioSrcs = {
+    hook: form.watch('hookAudio'),
+    coreContent: form.watch('coreContentAudio'),
+    climax: form.watch('climaxAudio'),
+    cta: form.watch('ctaAudio'),
+    wrapUp: form.watch('wrapUpAudio'),
+    notes: form.watch('notesAudio'),
+  };
 
   const onSubmit = async (data: FormData) => {
     setIsSubmitting(true);
@@ -184,7 +193,8 @@ export default function ScriptForm({ onClose, existingScript }: ScriptFormProps)
       // 2. Generate Speech from SSML
       const speechResult = await generateSpeech({ ssml: ssmlResult.ssmlText, voice });
 
-      setAudioSrcs((prev) => ({ ...prev, [section]: speechResult.audio }));
+      const audioField = audioFields[section];
+      form.setValue(audioField, speechResult.audio);
     } catch (error) {
       console.error('Audio Generation failed:', error);
       toast({
@@ -197,7 +207,10 @@ export default function ScriptForm({ onClose, existingScript }: ScriptFormProps)
     }
   };
 
-  const renderSection = (name: SectionField, label: string, description: string) => (
+  const renderSection = (name: SectionField, label: string, description: string) => {
+    const audioField = audioFields[name];
+    const audioSrc = form.watch(audioField);
+    return (
     <FormField
       control={form.control}
       name={name}
@@ -247,22 +260,22 @@ export default function ScriptForm({ onClose, existingScript }: ScriptFormProps)
               onChange={(e) => {
                 field.onChange(e);
                 // Clear audio if content changes
-                if (audioSrcs[name]) {
-                  setAudioSrcs((prev) => ({ ...prev, [name]: null }));
+                if (form.getValues(audioField)) {
+                  form.setValue(audioField, undefined);
                 }
               }}
             />
           </FormControl>
           <FormMessage />
-          {audioSrcs[name] && (
+          {audioSrc && (
             <div className="pt-2">
-              <audio controls src={audioSrcs[name]} className="w-full" />
+              <audio controls src={audioSrc} className="w-full" />
             </div>
           )}
         </FormItem>
       )}
     />
-  );
+  )};
 
   return (
     <>

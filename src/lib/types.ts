@@ -16,6 +16,13 @@ export const scriptSchema = z.object({
   cta: z.string().optional(),
   wrapUp: z.string().optional(),
   notes: z.string().optional(),
+  // Audio fields
+  hookAudio: z.string().optional(),
+  coreContentAudio: z.string().optional(),
+  climaxAudio: z.string().optional(),
+  ctaAudio: z.string().optional(),
+  wrapUpAudio: z.string().optional(),
+  notesAudio: z.string().optional(),
 }).refine(data => {
     // If a field is an empty string, convert it to undefined so it is omitted by Firestore
     for (const key in data) {

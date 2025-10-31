@@ -42,6 +42,7 @@ import {
   Tag,
   Book,
 } from 'lucide-react';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from './ui/accordion';
 
 type ScriptCardProps = {
   script: Script;
@@ -88,6 +89,15 @@ export default function ScriptCard({ script, onEdit }: ScriptCardProps) {
       });
     }
   };
+
+  const audioSections = [
+    { label: 'Hook', audio: script.hookAudio },
+    { label: 'Core Content', audio: script.coreContentAudio },
+    { label: 'Climax', audio: script.climaxAudio },
+    { label: 'CTA', audio: script.ctaAudio },
+    { label: 'Wrap-up', audio: script.wrapUpAudio },
+    { label: 'Notes', audio: script.notesAudio },
+  ].filter(section => section.audio);
 
   return (
     <Card className="border-4 border-black flex flex-col">
@@ -178,6 +188,25 @@ export default function ScriptCard({ script, onEdit }: ScriptCardProps) {
             </p>
           )}
         </div>
+        
+        {audioSections.length > 0 && (
+          <Accordion type="single" collapsible className="w-full">
+            <AccordionItem value="item-1">
+              <AccordionTrigger className="font-bold uppercase text-sm">View Audio Clips</AccordionTrigger>
+              <AccordionContent>
+                <div className="space-y-4 pt-2">
+                  {audioSections.map(({ label, audio }) => (
+                    <div key={label}>
+                      <p className="text-xs font-bold uppercase text-muted-foreground">{label}</p>
+                      <audio controls src={audio} className="w-full h-10 mt-1" />
+                    </div>
+                  ))}
+                </div>
+              </AccordionContent>
+            </AccordionItem>
+          </Accordion>
+        )}
+
       </CardContent>
       <CardFooter>
         <Button onClick={() => onEdit(script)} variant="outline" className="w-full font-bold uppercase border-2 border-black">
