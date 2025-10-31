@@ -33,8 +33,9 @@ import {
 } from '@/lib/constants';
 import type { Script } from '@/lib/types';
 import { scriptSchema } from '@/lib/types';
-import { Loader2, WandSparkles } from 'lucide-react';
+import { Loader2, WandSparkles, Mic } from 'lucide-react';
 import { generateSsml } from '@/ai/flows/ssml-generation';
+import { generateSpeech } from '@/ai/flows/tts-generation';
 import SsmlDialog from './ssml-dialog';
 
 type ScriptFormProps = {
@@ -52,7 +53,15 @@ export default function ScriptForm({ onClose, existingScript }: ScriptFormProps)
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [ssmlLoading, setSsmlLoading] = useState<SectionField | null>(null);
   const [ssmlResult, setSsmlResult] = useState<{title: string, content: string} | null>(null);
-
+  const [audioLoading, setAudioLoading] = useState<SectionField | null>(null);
+  const [audioSrcs, setAudioSrcs] = useState<Record<SectionField, string | null>>({
+    hook: null,
+    coreContent: null,
+    climax: null,
+    cta: null,
+    wrapUp: null,
+    notes: null,
+  });
 
   const form = useForm<FormData>({
     resolver: zodResolver(scriptSchema),
@@ -124,6 +133,30 @@ export default function ScriptForm({ onClose, existingScript }: ScriptFormProps)
       setSsmlLoading(null);
     }
   };
+
+  const handleGenerateAudio = async (section: SectionField) => {
+    const content = form.getValues(section);
+    const voice = form.getValues('voice');
+    if (!content) {
+      toast({ title: 'Section is empty', description: 'Please write some content before generating audio.', variant: 'destructive' });
+      return;
+    }
+    setAudioLoading(section);
+    try {
+      // 1. Generate SSML
+      const ssmlResult = await generateSsml({ scriptSection: content, voice });
+      
+      // 2. Generate Speech from SSML
+      const speechResult = await generateSpeech({ ssml: ssmlResult.ssmlText, voice });
+
+      setAudioSrcs(prev => ({ ...prev, [section]: speechResult.audio }));
+    } catch (error) {
+      console.error("Audio Generation failed:", error);
+      toast({ title: 'Audio Generation Failed', description: 'Could not generate audio. Please try again.', variant: 'destructive' });
+    } finally {
+      setAudioLoading(null);
+    }
+  };
   
   const renderSection = (name: SectionField, label: string, description: string) => (
     <FormField
@@ -133,10 +166,16 @@ export default function ScriptForm({ onClose, existingScript }: ScriptFormProps)
         <FormItem>
           <div className="flex justify-between items-center">
             <FormLabel className="uppercase font-bold text-lg">{label}</FormLabel>
-            <Button type="button" size="sm" variant="outline" className="border-2 border-black" onClick={() => handleGenerateSsml(name, label)} disabled={!!ssmlLoading}>
-              {ssmlLoading === name ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <WandSparkles className="mr-2 h-4 w-4" />}
-              Generate SSML
-            </Button>
+            <div className="flex gap-2">
+              <Button type="button" size="sm" variant="outline" className="border-2 border-black" onClick={() => handleGenerateAudio(name)} disabled={!!audioLoading || !!ssmlLoading}>
+                {audioLoading === name ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Mic className="mr-2 h-4 w-4" />}
+                Generate Audio
+              </Button>
+              <Button type="button" size="sm" variant="outline" className="border-2 border-black" onClick={() => handleGenerateSsml(name, label)} disabled={!!ssmlLoading || !!audioLoading}>
+                {ssmlLoading === name ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <WandSparkles className="mr-2 h-4 w-4" />}
+                View SSML
+              </Button>
+            </div>
           </div>
           <FormDescription>{description}</FormDescription>
           <FormControl>
@@ -144,9 +183,21 @@ export default function ScriptForm({ onClose, existingScript }: ScriptFormProps)
               placeholder={`Enter the ${label.toLowerCase()}...`}
               className="border-2 border-black min-h-[120px]"
               {...field}
+              onChange={(e) => {
+                field.onChange(e);
+                // Clear audio if content changes
+                if (audioSrcs[name]) {
+                  setAudioSrcs(prev => ({...prev, [name]: null}));
+                }
+              }}
             />
           </FormControl>
           <FormMessage />
+           {audioSrcs[name] && (
+            <div className="pt-2">
+                <audio controls src={audioSrcs[name]} className="w-full" />
+            </div>
+           )}
         </FormItem>
       )}
     />
@@ -217,8 +268,7 @@ export default function ScriptForm({ onClose, existingScript }: ScriptFormProps)
               name="duration"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel className="uppercase font-bold">Duration</FormLabel>
-                  <Select onValueChange={field.onChange} defaultValue={field.value}>
+                  <FormLabel className="uppercase font-bold">Duration</FormLabel>                  <Select onValueChange={field.onChange} defaultValue={field.value}>
                     <FormControl>
                       <SelectTrigger className="border-2 border-black"><SelectValue placeholder="Select a duration" /></SelectTrigger>
                     </FormControl>
