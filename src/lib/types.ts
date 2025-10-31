@@ -4,7 +4,7 @@ export const scriptSchema = z.object({
   title: z.string().min(1, 'Title is required.'),
   topic: z.string().min(1, 'Topic is required.'),
   contentType: z.string(),
-  source: z.string().url().or(z.literal('')),
+  source: z.string().url().or(z.literal('')).optional(),
   keyFacts: z.string().optional(),
   duration: z.string(),
   tone: z.string(),
@@ -19,7 +19,7 @@ export const scriptSchema = z.object({
 }).refine(data => {
     // If a field is an empty string, convert it to undefined so it is omitted by Firestore
     for (const key in data) {
-        if (data[key as keyof typeof data] === '') {
+        if ((data as any)[key] === '') {
             (data as any)[key] = undefined;
         }
     }
