@@ -11,20 +11,34 @@ import {
   serverTimestamp,
 } from 'firebase/firestore';
 import { scriptSchema, type Script } from '@/lib/types';
-import { z } from 'zod';
 
-type ScriptData = Omit<Script, 'id' | 'createdAt' | 'updatedAt'>;
+// This function takes a data object and removes any keys where the value is undefined.
+// Firestore does not store 'undefined' values, so this is a clean way to handle optional fields.
+function removeUndefinedFields(data: Record<string, any>) {
+    const cleanedData: Record<string, any> = {};
+    for (const key in data) {
+        if (data[key] !== undefined) {
+            cleanedData[key] = data[key];
+        }
+    }
+    return cleanedData;
+}
+
 
 export async function addScript(data: unknown) {
   const parsedData = scriptSchema.safeParse(data);
 
   if (!parsedData.success) {
+    // Log the detailed validation error for debugging on the server
+    console.error('Validation Error:', parsedData.error.flatten());
     throw new Error('Invalid script data');
   }
+  
+  const cleanedData = removeUndefinedFields(parsedData.data);
 
   try {
     await addDoc(collection(db, 'scripts'), {
-      ...parsedData.data,
+      ...cleanedData,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
@@ -39,13 +53,17 @@ export async function addScript(data: unknown) {
 export async function updateScript(id: string, data: unknown) {
   const parsedData = scriptSchema.safeParse(data);
   if (!parsedData.success) {
+    // Log the detailed validation error for debugging on the server
+    console.error('Validation Error:', parsedData.error.flatten());
     throw new Error('Invalid script data');
   }
+  
+  const cleanedData = removeUndefinedFields(parsedData.data);
 
   const scriptRef = doc(db, 'scripts', id);
   try {
     await updateDoc(scriptRef, {
-      ...parsedData.data,
+      ...cleanedData,
       updatedAt: serverTimestamp(),
     });
     revalidatePath('/');
