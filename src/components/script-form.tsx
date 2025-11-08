@@ -112,6 +112,7 @@ export default function ScriptForm({ onClose, existingScript }: ScriptFormProps)
       }
       onClose();
     } catch (error) {
+      console.error(error);
       toast({
         title: 'Error',
         description: 'Something went wrong. Please try again.',
@@ -527,7 +528,7 @@ export default function ScriptForm({ onClose, existingScript }: ScriptFormProps)
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={isSubmitting || isGeneratingSections} className="font-bold uppercase border-2 border-black">
+            <Button type="submit" disabled={isSubmitting || isGeneratingSections || audioLoading !== null} className="font-bold uppercase border-2 border-black">
               {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {existingScript ? 'Save Changes' : 'Create Script'}
             </Button>
