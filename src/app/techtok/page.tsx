@@ -41,13 +41,21 @@ export default function TechTokPage() {
       const formattedDate = format(date, 'MMMM do, yyyy');
       const response = await generateTechTokContent({ date: formattedDate });
       setResult(response);
-    } catch (error) {
+    } catch (error: any) {
       console.error('Content generation failed:', error);
-      toast({
-        title: 'Generation Failed',
-        description: 'Could not generate content. Please try again later.',
-        variant: 'destructive',
-      });
+      if (error?.message && (error.message.includes('503') || error.message.toLowerCase().includes('overloaded'))) {
+        toast({
+          title: 'AI Model Overloaded',
+          description: 'The content generator is busy right now. Please try again in a few moments.',
+          variant: 'destructive',
+        });
+      } else {
+        toast({
+          title: 'Generation Failed',
+          description: 'Could not generate content. Please try again later.',
+          variant: 'destructive',
+        });
+      }
     } finally {
       setIsLoading(false);
     }
