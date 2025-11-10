@@ -44,7 +44,7 @@ const TechTokOutputSchema = z.object({
   events: z
     .array(EventSchema)
     .describe(
-      'An array of 2 to 3 of the most historically significant events for the given date.'
+      'An array of at least 5 of the most historically significant events for the given date.'
     ),
 });
 
@@ -64,11 +64,11 @@ const prompt = ai.definePrompt({
 
 Brand Voice: Energetic, punchy, knowledgeable, and slightly nostalgic (retro-pop aesthetic).
 
-Task: For the given date, you must identify 2 to 3 of the most historically significant events exclusively within the technology, computing, space, or gaming niches.
+Task: For the given date, you must identify at least 5 of the most historically significant and impactful events exclusively within the technology, computing, space, or gaming niches. Focus on globally recognized milestones, like the launch of the iPhone 5s, the first Pentium processor, or the founding of a major tech company.
 
 Generate content for the date: {{{date}}}
 
-For each of the 2-3 most significant events, populate the fields in the output JSON.
+For each of the most significant events you find, populate the fields in the output JSON.
 `,
 });
 
