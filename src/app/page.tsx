@@ -50,6 +50,7 @@ export default function Home() {
               existingScript={editingScript}
               durationOptions={SCRIPT_DURATIONS}
               defaultDuration={SCRIPT_DURATIONS[0]}
+              formType="short"
             />
           )}
           <ScriptList

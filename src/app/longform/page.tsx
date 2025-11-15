@@ -50,6 +50,7 @@ export default function LongFormPage() {
               existingScript={editingScript}
               durationOptions={LONG_FORM_DURATIONS}
               defaultDuration={LONG_FORM_DURATIONS[0]}
+              formType="long"
             />
           )}
           <ScriptList
@@ -58,9 +59,3 @@ export default function LongFormPage() {
             filterType={filterType}
             durationFilter="long"
           />
-        </div>
-      </main>
-      <Footer />
-    </div>
-  );
-}

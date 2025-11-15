@@ -32,6 +32,7 @@ import { Loader2, WandSparkles, Mic, Bot } from 'lucide-react';
 import { generateSsml } from '@/ai/flows/ssml-generation';
 import { generateSpeech } from '@/ai/flows/tts-generation';
 import { generateScriptSections } from '@/ai/flows/script-generation';
+import { generateLongformScriptSections } from '@/ai/flows/longform-script-generation';
 import SsmlDialog from './ssml-dialog';
 
 type ScriptFormProps = {
@@ -39,6 +40,7 @@ type ScriptFormProps = {
   existingScript?: Script | null;
   durationOptions?: string[];
   defaultDuration?: string;
+  formType: 'short' | 'long';
 };
 
 type FormData = z.infer<typeof scriptSchema>;
@@ -59,6 +61,7 @@ export default function ScriptForm({
   existingScript, 
   durationOptions = SCRIPT_DURATIONS,
   defaultDuration = SCRIPT_DURATIONS[0],
+  formType,
 }: ScriptFormProps) {
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -139,7 +142,11 @@ export default function ScriptForm({
     }
     setIsGeneratingSections(true);
     try {
-      const result = await generateScriptSections({ scriptIdea: brainDump, topic });
+      const result =
+        formType === 'long'
+          ? await generateLongformScriptSections({ scriptIdea: brainDump, topic })
+          : await generateScriptSections({ scriptIdea: brainDump, topic });
+
       form.setValue('hook', result.hook);
       form.setValue('coreContent', result.coreContent);
       form.setValue('climax', result.climax);
