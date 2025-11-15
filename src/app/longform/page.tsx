@@ -59,3 +59,9 @@ export default function LongFormPage() {
             filterType={filterType}
             durationFilter="long"
           />
+        </div>
+      </main>
+      <Footer />
+    </div>
+  );
+}
