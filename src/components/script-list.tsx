@@ -3,14 +3,16 @@ import ScriptCard from './script-card';
 import type { Script } from '@/lib/types';
 import { useScripts } from '@/hooks/use-scripts';
 import { Skeleton } from '@/components/ui/skeleton';
+import { SCRIPT_DURATIONS, LONG_FORM_DURATIONS } from '@/lib/constants';
 
 type ScriptListProps = {
   onEdit: (script: Script) => void;
   searchTerm: string;
   filterType: string;
+  durationFilter?: 'short' | 'long';
 };
 
-export default function ScriptList({ onEdit, searchTerm, filterType }: ScriptListProps) {
+export default function ScriptList({ onEdit, searchTerm, filterType, durationFilter }: ScriptListProps) {
   const { scripts, loading } = useScripts();
 
   const filteredScripts = scripts.filter((script) => {
@@ -19,7 +21,14 @@ export default function ScriptList({ onEdit, searchTerm, filterType }: ScriptLis
     const topicMatch = script.topic.toLowerCase().includes(searchLower);
     const typeMatch = filterType === 'all' || script.contentType === filterType;
 
-    return (titleMatch || topicMatch) && typeMatch;
+    let durationMatch = true;
+    if (durationFilter === 'short') {
+      durationMatch = SCRIPT_DURATIONS.includes(script.duration);
+    } else if (durationFilter === 'long') {
+      durationMatch = LONG_FORM_DURATIONS.includes(script.duration);
+    }
+
+    return (titleMatch || topicMatch) && typeMatch && durationMatch;
   });
 
   if (loading) {

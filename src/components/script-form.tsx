@@ -25,7 +25,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { addScript, updateScript } from '@/lib/actions';
-import { SCRIPT_TYPES, DURATIONS, TONES, VOICES } from '@/lib/constants';
+import { SCRIPT_TYPES, TONES, VOICES, SCRIPT_DURATIONS } from '@/lib/constants';
 import type { Script } from '@/lib/types';
 import { scriptSchema } from '@/lib/types';
 import { Loader2, WandSparkles, Mic, Bot } from 'lucide-react';
@@ -37,6 +37,8 @@ import SsmlDialog from './ssml-dialog';
 type ScriptFormProps = {
   onClose: () => void;
   existingScript?: Script | null;
+  durationOptions?: string[];
+  defaultDuration?: string;
 };
 
 type FormData = z.infer<typeof scriptSchema>;
@@ -52,7 +54,12 @@ const audioFields: Record<SectionField, keyof FormData> = {
   notes: 'notesAudio',
 };
 
-export default function ScriptForm({ onClose, existingScript }: ScriptFormProps) {
+export default function ScriptForm({ 
+  onClose, 
+  existingScript, 
+  durationOptions = SCRIPT_DURATIONS,
+  defaultDuration = SCRIPT_DURATIONS[0],
+}: ScriptFormProps) {
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isGeneratingSections, setIsGeneratingSections] = useState(false);
@@ -72,7 +79,7 @@ export default function ScriptForm({ onClose, existingScript }: ScriptFormProps)
           contentType: SCRIPT_TYPES[0],
           source: '',
           keyFacts: '',
-          duration: DURATIONS[0],
+          duration: defaultDuration,
           tone: TONES[0],
           voice: VOICES[0],
           brainDump: '',
@@ -364,7 +371,7 @@ export default function ScriptForm({ onClose, existingScript }: ScriptFormProps)
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent className="border-2 border-black">
-                        {DURATIONS.map((d) => (
+                        {durationOptions.map((d) => (
                           <SelectItem key={d} value={d}>
                             {d}
                           </SelectItem>

@@ -6,6 +6,7 @@ import Footer from '@/components/footer';
 import ActionBar from '@/components/action-bar';
 import ScriptForm from '@/components/script-form';
 import ScriptList from '@/components/script-list';
+import { SCRIPT_DURATIONS } from '@/lib/constants';
 
 export default function Home() {
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -47,12 +48,15 @@ export default function Home() {
             <ScriptForm
               onClose={handleCloseForm}
               existingScript={editingScript}
+              durationOptions={SCRIPT_DURATIONS}
+              defaultDuration={SCRIPT_DURATIONS[0]}
             />
           )}
           <ScriptList
             onEdit={handleEditScript}
             searchTerm={searchTerm}
             filterType={filterType}
+            durationFilter="short"
           />
         </div>
       </main>
